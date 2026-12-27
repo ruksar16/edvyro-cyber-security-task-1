@@ -1,0 +1,49 @@
+%% Vidyanta portal, as built. Paste into https://mermaid.live or a GitHub Markdown file.
+%% Trust boundaries TB1-TB6 and entry points E1-E6. As built on 30 Nov 2026.
+flowchart LR
+  users["Students and faculty<br/>browser or phone"]
+  admins["Admins (IT office)<br/>browser"]
+  itstaff["IT staff laptop"]
+  attacker["Internet attacker"]
+  subgraph TB1["TB1: one rented server (Ubuntu + Docker)"]
+    nginx("E1 nginx<br/>ports 80 and 443")
+    api("E4 Portal API<br/>Node.js + Express, port 3000")
+    subgraph TB3["TB3: admin area"]
+      admin("E2 Admin panel /admin/")
+    end
+    subgraph TB2["TB2: data stores"]
+      redis[("Redis<br/>sessions")]
+      pg[("E5 PostgreSQL 13")]
+    end
+    uploads[("Uploads folder")]
+    backup("Backup job<br/>cron 02:00")
+    subgraph TB5["TB5: management"]
+      sshd("E6 sshd<br/>port 22")
+    end
+    subgraph TB6["TB6: Docker host"]
+      sock["docker.sock"]
+    end
+  end
+  subgraph TB4["TB4: third parties"]
+  payrail["PayRail<br/>payment gateway"]
+  maildrift["MailDrift<br/>email API"]
+  bucket[("Object storage<br/>vidyanta-backups")]
+  end
+
+  users -- "F1 pages and API" --> nginx
+  admins -- "F11 /admin/" --> nginx
+  nginx -- "F2 HTTP :3000" --> api
+  api -- "F3 SQL" --> pg
+  api -- "F4 sessions" --> redis
+  api -- "F5 save uploads" --> uploads
+  uploads -- "F5b /uploads/ served directly" --> nginx
+  api -- "F6 reset emails (API key)" --> maildrift
+  users -- "F7 pay fees (redirect)" --> payrail
+  payrail -- "E3 F8 payment webhook" --> api
+  backup -- "reads" --> pg
+  backup -- "F9 nightly dump" --> bucket
+  itstaff -- "F10 SSH" --> sshd
+  api -- "D1 docker.sock" --> sock
+  attacker -- "X1 :3000" --> api
+  attacker -- "X2 :5432" --> pg
+  nginx -- "/admin/ proxy" --> admin
